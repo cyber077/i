@@ -380,10 +380,15 @@ function setupCarousels() {
         (track.scrollWidth || 1) +
       "%";
   }
+  let layoutWidth = features.clientWidth;
   carouselObserver = new ResizeObserver((entries) => {
     for (const { target } of entries) {
-      if (target === features) features.scrollTo({left: center(), behavior: "instant"});
-      else syncShelf(target);
+      if (target !== features) {
+        syncShelf(target);
+      } else if (features.clientWidth !== layoutWidth) {
+        layoutWidth = features.clientWidth;
+        showSlide(slide + moving, Boolean(moving));
+      }
     }
   });
   carouselObserver.observe(features);
