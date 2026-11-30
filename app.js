@@ -325,7 +325,9 @@ function setupCarousels() {
   const picker = hero.querySelector(".feature-picker select");
   const center = () => slides.length > 1 ? features.clientWidth : 0;
   let moving = 0;
+  let settleTimer;
   function showSlide(index, refresh = true) {
+    clearTimeout(settleTimer);
     slide = wrapSlide(index);
     moving = 0;
     if (refresh) {
@@ -346,6 +348,10 @@ function setupCarousels() {
     if (slides.length < 2) return;
     if (moving) showSlide(slide + moving);
     moving = direction;
+    // A native touch fling can interrupt a subsequent button or keyboard scroll.
+    settleTimer = setTimeout(() => {
+      if (moving && features.isConnected) showSlide(slide + moving);
+    }, 700);
     features.scrollTo({ left: center() * (1 + direction), behavior: "auto" });
   }
   features.addEventListener("scroll", () => {
@@ -353,9 +359,12 @@ function setupCarousels() {
     const distance = features.scrollLeft - center();
     if (Math.abs(distance) >= center() - 1) showSlide(slide + Math.sign(distance));
   }, { passive: true });
-  features.addEventListener("scrollend", () => {
-    if (Math.abs(features.scrollLeft - center()) < 1) moving = 0;
-  });
+  function takeOverScroll() {
+    clearTimeout(settleTimer);
+    moving = 0;
+  }
+  features.addEventListener("pointerdown", takeOverScroll, { passive: true });
+  features.addEventListener("wheel", takeOverScroll, { passive: true });
   for (const button of hero.querySelectorAll("[data-direction]"))
     button.addEventListener("click", () => step(Number(button.dataset.direction)));
   features.addEventListener("keydown", event => {
