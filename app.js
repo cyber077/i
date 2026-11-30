@@ -3,6 +3,8 @@ import { categories, products, articles } from "./catalog.js?v=3";
 const main = document.querySelector("#main");
 const panel = document.querySelector("#panel");
 const icons = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.5 13.5a8.5 8.5 0 0 1-10-10 8.5 8.5 0 1 0 10 10Z"/>',
   home: '<path d="M3 10 12 3l9 7v10H15v-7H9v7H3z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
@@ -114,13 +116,28 @@ function phoneNavigation() {
     </button>
   </nav>`;
 }
+function syncThemeSwitch() {
+  const light = document.documentElement.dataset.theme === "light";
+  const control = document.querySelector(".theme-switch");
+  control.setAttribute("aria-checked", String(light));
+  control.title = light ? "Switch to dark mode" : "Switch to light mode";
+}
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(document.documentElement).getPropertyValue("--header").trim();
+  syncThemeSwitch();
+}
 function header() {
   document.querySelector("#header").innerHTML =
     '<div class="container navbar">' +
     logo +
     '<nav aria-label="Primary"><a href="#/shop">Shop all</a><button data-act="collections" aria-haspopup="dialog">Collections ' +
     icon("down", 13) +
-    '</button><a href="#/journal">Field notes</a><a href="#/about">About</a></nav><div class="actions"><button class="iconbtn" data-act="search" aria-label="Search products">' +
+    '</button><a href="#/journal">Field notes</a><a href="#/about">About</a></nav><div class="actions">' +
+    '<button type="button" role="switch" aria-label="Light mode" class="theme-switch" data-act="theme"><span class="theme-track">' +
+    icon("moon", 16) + icon("sun", 16) +
+    '</span></button><button class="iconbtn" data-act="search" aria-label="Search products">' +
     icon("search") +
     '</button><span class="head-sep"></span><button class="bag-button" data-act="bag" aria-label="Open shopping bag, ' +
     bagCount() +
@@ -132,6 +149,7 @@ function header() {
     icon("menu") +
     "<span>Menu</span></button></div></div>" +
     phoneNavigation();
+  syncThemeSwitch();
 }
 function footer() {
   document.querySelector("#footer").innerHTML =
@@ -792,6 +810,12 @@ document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const { act, id } = el.dataset;
+  if (act === "theme") {
+    const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    applyTheme(theme);
+    saveLocal("theme", theme);
+    return;
+  }
   if (act === "close") {
     panel.close();
     return;
@@ -985,6 +1009,9 @@ document.addEventListener("submit", (e) => {
   }
 });
 window.addEventListener("storage", (e) => {
+  if (e.key === "ignite-theme" || e.key === null) {
+    applyTheme(loadLocal("theme", "dark"));
+  }
   if (e.key !== "ignite-bag") return;
   const value = loadLocal("bag", {});
   cart = Object.fromEntries(
