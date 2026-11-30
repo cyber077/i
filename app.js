@@ -47,8 +47,15 @@ const esc = (s) =>
         c
       ],
   );
+const daylightPhotos = new Set(["woofer", "monitor", "crossover", "tower", "capacitor", "amp", "tweeter", "inductor", "integrated"]);
+function photoPath(key) {
+  const studioKey = key === "hero" ? "woofer" : key;
+  if (document.documentElement.dataset.theme === "light" && daylightPhotos.has(studioKey))
+    return "assets/daylight/" + studioKey + ".webp";
+  return "assets/" + key + ".webp";
+}
 const photo = (key, alt, extra = "") =>
-  '<img src="assets/' + key + '.webp" alt="' + esc(alt) + '" ' + extra + ">";
+  `<img data-photo="${key}" src="${photoPath(key)}" alt="${esc(alt)}" ${extra}>`;
 const catLink = (id) => "#/shop/" + id;
 const eyebrow = (text) =>
   '<div class="eyebrow"><span class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
@@ -122,11 +129,38 @@ function syncThemeSwitch() {
   control.setAttribute("aria-checked", String(light));
   control.title = light ? "Switch to dark mode" : "Switch to light mode";
 }
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
-  document.querySelector('meta[name="theme-color"]').content =
-    getComputedStyle(document.documentElement).getPropertyValue("--header").trim();
-  syncThemeSwitch();
+let requestedTheme = document.documentElement.dataset.theme;
+let themeTransition;
+let colorTimer;
+function applyTheme(theme, animate = false) {
+  requestedTheme = theme === "light" ? "light" : "dark";
+  themeTransition?.skipTransition();
+  const update = () => {
+    document.documentElement.dataset.theme = requestedTheme;
+    for (const image of document.querySelectorAll("img[data-photo]")) {
+      const path = photoPath(image.dataset.photo);
+      if (image.getAttribute("src") !== path) image.src = path;
+    }
+    document.querySelector('meta[name="theme-color"]').content =
+      getComputedStyle(document.documentElement).getPropertyValue("--header").trim();
+    syncThemeSwitch();
+  };
+  if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    update();
+    return;
+  }
+  if (document.startViewTransition) {
+    const transition = document.startViewTransition(update);
+    themeTransition = transition;
+    transition.finished.finally(() => {
+      if (themeTransition === transition) themeTransition = null;
+    });
+  } else {
+    document.documentElement.classList.add("theme-changing");
+    update();
+    clearTimeout(colorTimer);
+    colorTimer = setTimeout(() => document.documentElement.classList.remove("theme-changing"), 300);
+  }
 }
 function header() {
   document.querySelector("#header").innerHTML =
@@ -218,27 +252,59 @@ const slides = [
     caption: "Two-way crossover",
     id: "phase-x2",
   },
+  {
+    title: "Room to",
+    accent: "listen.",
+    tag: "Stereo systems",
+    desc: "Plan a floorstanding stereo pair, from the graphite cabinets to the amplifier that drives them.",
+    img: "tower", alt: "Pair of graphite floorstanding speakers",
+    action: "#/systems/listening-room", button: "Explore the system",
+    model: "AXIS T7", caption: "Floorstanding pair", id: "axis-t7",
+  },
+  {
+    title: "Tune the",
+    accent: "details.",
+    tag: "Crossover workshop",
+    desc: "Find the film capacitor your schematic calls for. Explore three values with fit notes for each.",
+    img: "capacitor", alt: "Black axial film capacitor with copper end rings",
+    action: "#/shop/components?part=Film+capacitor", button: "Shop capacitors",
+    guide: "capacitor-values", model: "PHASE C", caption: "Film capacitor", id: "phase-c-4-7",
+  },
+  {
+    title: "Drive the",
+    accent: "pair.",
+    tag: "Desktop amplification",
+    desc: "Bring a pair of passive speakers to your desk with a compact two-channel amplifier.",
+    img: "amp", alt: "Graphite desktop amplifier with front volume dial",
+    action: "#/systems/desktop", button: "See desktop stereo",
+    guide: "amp-guide", model: "RELAY A40", caption: "Desktop amplifier", id: "relay-a40",
+  },
 ];
+const wrapSlide = (index) => ((index % slides.length) + slides.length) % slides.length;
+function featurePanel(index, active) {
+  const s = slides[index];
+  const heading = active ? "h1" : "h2";
+  return `<div class="feature-slide" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${slides.length}" ${active ? "" : "inert"}>
+    <div class="hero-image ${s.img === "hero" ? "hero-cover" : "hero-object"}">${photo(s.img, s.alt, active ? 'fetchpriority="high"' : "")}</div>
+    <div class="hero-shade"></div><div class="hero-content container"><div class="hero-copy">
+      ${eyebrow(s.tag)}<${heading} class="feature-heading">${s.title}<br><em>${s.accent}</em></${heading}>
+      <p>${s.desc}</p><div class="hero-links">${buttonLink(s.action, s.button)}${buttonLink("#/journal/" + (s.guide || "first-build"), "Build guide", "secondary", "up")}</div>
+    </div></div></div>`;
+}
+function featureWindow() {
+  if (slides.length === 1) return featurePanel(0, true);
+  return [-1, 0, 1].map(offset => featurePanel(wrapSlide(slide + offset), offset === 0)).join("");
+}
 function hero() {
-  const panels = slides
-    .map((s, i) => {
-      const heading = i === 0 ? "h1" : "h2";
-      return `<div class="feature-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}" ${i === slide ? "" : "inert"}>
-      <div class="hero-image hero-image-${i}">${photo(s.img, s.alt, i === slide ? 'fetchpriority="high"' : 'loading="lazy"')}</div>
-      <div class="hero-shade"></div><div class="hero-content container"><div class="hero-copy">
-        ${eyebrow(s.tag)}<${heading} class="feature-heading">${s.title}<br><em>${s.accent}</em></${heading}>
-        <p>${s.desc}</p><div class="hero-links">${buttonLink(s.action, s.button)}${buttonLink("#/journal/first-build", "Build guide", "secondary", "up")}</div>
-      </div></div></div>`;
-    })
-    .join("");
-  const bars = slides
-    .map(
-      (s, i) =>
-        `<button data-act="slide" data-id="${i}" aria-controls="features" aria-label="Show feature ${i + 1}, ${s.model}" aria-pressed="${i === slide}" class="${i === slide ? "active" : ""}"></button>`,
-    )
-    .join("");
-  return `<div class="feature-track" id="features" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Featured equipment">${panels}</div>
-    <div class="container hero-foot"><div class="slide-nav"><span class="mono" aria-live="polite" aria-atomic="true"><b></b> / ${String(slides.length).padStart(2, "0")}</span><div class="bars">${bars}</div></div>
+  if (!slides.length) return "";
+  const options = slides.map((s, index) => `<option value="${index}">${index + 1}. ${s.model}</option>`).join("");
+  return `<div class="feature-track" id="features" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Featured equipment">${featureWindow()}</div>
+    <div class="container hero-foot"><div class="slide-nav" ${slides.length < 2 ? "hidden" : ""}>
+    <button class="feature-step" data-direction="-1" aria-label="Previous feature" aria-controls="features">${icon("left",16)}</button>
+    <label class="feature-picker"><span class="mono" aria-hidden="true"><b></b> / ${String(slides.length).padStart(2,"0")}</span>${icon("down",12)}
+    <select aria-label="Choose featured slide">${options}</select></label>
+    <button class="feature-step" data-direction="1" aria-label="Next feature" aria-controls="features">${icon("next",16)}</button></div>
+    <span class="sr feature-status" aria-live="polite" aria-atomic="true"></span>
     <a class="fig"><i></i><b></b><span></span>${icon("up", 13)}</a></div>`;
 }
 
@@ -256,37 +322,49 @@ function setupCarousels() {
   const features = document.querySelector("#features");
   if (!features) return;
   const hero = features.closest(".hero");
-  const dots = [...hero.querySelectorAll(".bars button")];
-  let renderedSlide;
-  function syncFeature() {
-    if (!features.clientWidth) return;
-    slide = Math.max(
-      0,
-      Math.min(
-        slides.length - 1,
-        Math.round(features.scrollLeft / features.clientWidth),
-      ),
-    );
-    if (renderedSlide === slide) return;
-    renderedSlide = slide;
-    const selected = slides[slide];
-    for (const [i, dot] of dots.entries()) {
-      features.children[i].inert = i !== slide;
-      dot.classList.toggle("active", i === slide);
-      dot.setAttribute("aria-pressed", String(i === slide));
+  const picker = hero.querySelector(".feature-picker select");
+  const center = () => slides.length > 1 ? features.clientWidth : 0;
+  let moving = 0;
+  function showSlide(index, refresh = true) {
+    slide = wrapSlide(index);
+    moving = 0;
+    if (refresh) {
+      if (features.contains(document.activeElement)) features.focus({ preventScroll: true });
+      features.innerHTML = featureWindow();
     }
-    hero.querySelector(".slide-nav b").textContent = "0" + (slide + 1);
+    features.scrollTo({left: center(), behavior: "instant"});
+    const selected = slides[slide];
+    hero.querySelector(".slide-nav b").textContent = String(slide + 1).padStart(2, "0");
+    picker.value = String(slide);
+    hero.querySelector(".feature-status").textContent = `${slide + 1} of ${slides.length}, ${selected.model}`;
     const link = hero.querySelector(".fig");
     link.href = "#/product/" + selected.id;
     link.querySelector("b").textContent = selected.model;
     link.querySelector("span").textContent = " — " + selected.caption;
   }
-  features.scrollTo({
-    left: slide * features.clientWidth,
-    behavior: "instant",
+  function step(direction) {
+    if (slides.length < 2) return;
+    if (moving) showSlide(slide + moving);
+    moving = direction;
+    features.scrollTo({ left: center() * (1 + direction), behavior: "auto" });
+  }
+  features.addEventListener("scroll", () => {
+    if (!features.isConnected || !center()) return;
+    const distance = features.scrollLeft - center();
+    if (Math.abs(distance) >= center() - 1) showSlide(slide + Math.sign(distance));
+  }, { passive: true });
+  features.addEventListener("scrollend", () => {
+    if (Math.abs(features.scrollLeft - center()) < 1) moving = 0;
   });
-  features.addEventListener("scroll", syncFeature, { passive: true });
-  syncFeature();
+  for (const button of hero.querySelectorAll("[data-direction]"))
+    button.addEventListener("click", () => step(Number(button.dataset.direction)));
+  features.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    step(event.key === "ArrowLeft" ? -1 : 1);
+  });
+  picker.addEventListener("change", () => showSlide(Number(picker.value)));
+  showSlide(slide, false);
   const shelves = [...main.querySelectorAll(".shelf-track")];
   function syncShelf(track) {
     const max = track.scrollWidth - track.clientWidth;
@@ -304,7 +382,7 @@ function setupCarousels() {
   }
   carouselObserver = new ResizeObserver((entries) => {
     for (const { target } of entries) {
-      if (target === features) syncFeature();
+      if (target === features) features.scrollTo({left: center(), behavior: "instant"});
       else syncShelf(target);
     }
   });
@@ -871,21 +949,13 @@ document.addEventListener("click", (e) => {
   if (!el) return;
   const { act, id } = el.dataset;
   if (act === "theme") {
-    const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    applyTheme(theme);
+    const theme = requestedTheme === "light" ? "dark" : "light";
+    applyTheme(theme, true);
     saveLocal("theme", theme);
     return;
   }
   if (act === "close") {
     panel.close();
-    return;
-  }
-  if (act === "slide") {
-    const features = document.querySelector("#features");
-    features.scrollTo({
-      left: Number(id) * features.clientWidth,
-      behavior: "auto",
-    });
     return;
   }
   if (act === "reset-filters") {
