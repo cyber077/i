@@ -1,4 +1,4 @@
-import { categories, products, articles } from "./catalog.js?v=3";
+import { categories, products, articles, systems } from "./catalog.js?v=4";
 
 const main = document.querySelector("#main");
 const panel = document.querySelector("#panel");
@@ -134,7 +134,7 @@ function header() {
     logo +
     '<nav aria-label="Primary"><a href="#/shop">Shop all</a><button data-act="collections" aria-haspopup="dialog">Collections ' +
     icon("down", 13) +
-    '</button><a href="#/journal">Field notes</a><a href="#/about">About</a></nav><div class="actions">' +
+    '</button><a href="#/systems">Stereo systems</a><a href="#/journal">Field notes</a></nav><div class="actions">' +
     '<button type="button" role="switch" aria-label="Light mode" class="theme-switch" data-act="theme"><span class="theme-track">' +
     icon("moon", 16) + icon("sun", 16) +
     '</span></button><button class="iconbtn" data-act="search" aria-label="Search products">' +
@@ -172,7 +172,7 @@ function footer() {
     categories
       .map((c) => '<a href="' + catLink(c.id) + '">' + c.name + "</a>")
       .join("") +
-    '</div><div><h3>Ignite</h3><a href="#/about">About Ignite</a><a href="#/journal">Field notes</a><button data-act="help">Customer care</button></div><div><h3>Shop updates</h3><p>Get collection news and build notes.</p><form id="newsletter"><label class="sr" for="signup">Email address</label><input id="signup" type="email" placeholder="Your email address" required><button aria-label="Join the preview list">' +
+    '<a href="#/systems">Stereo systems</a></div><div><h3>Ignite</h3><a href="#/about">About Ignite</a><a href="#/journal">Field notes</a><button data-act="help">Customer care</button></div><div><h3>Shop updates</h3><p>Get collection news and build notes.</p><form id="newsletter"><label class="sr" for="signup">Email address</label><input id="signup" type="email" placeholder="Your email address" required><button aria-label="Join the preview list">' +
     icon("right") +
     '</button></form><small>Preview sign-ups stay on this device.</small></div></div><div class="footbase"><span>© ' +
     new Date().getFullYear() +
@@ -391,6 +391,40 @@ function sectionHead(tag, title, link = "", label = "") {
     "</div>"
   );
 }
+function systemTotal(system) {
+  return system.items.reduce((sum, [id, qty]) => sum + getProduct(id).price * qty, 0);
+}
+function systemCards() {
+  return `<div class="system-grid">${systems.map((system) =>
+    `<a class="system-card" href="#/systems/${system.id}">
+      ${photo(system.img, "", 'loading="lazy"')}
+      <div><h3>${system.name}</h3><p>${system.description}</p>
+      <span class="system-price">${money(systemTotal(system))} <small>system total</small></span>
+      <span class="textlink">View system ${icon("right", 16)}</span></div>
+    </a>`).join("")}</div>`;
+}
+function systemsPage(system) {
+  if (!system) return `<div class="container inner">${crumbs([["Stereo systems"]])}
+    ${eyebrow("System guide")}<h1>Stereo systems</h1>
+    <p class="collection-intro">Choose a setup for your space. See each speaker and amplifier, the quantities included, and what you’ll need to connect them.</p>${systemCards()}</div>`;
+  const rows = system.items.map(([id, qty]) => {
+    const p = getProduct(id);
+    return `<li><a href="#/product/${id}">${photo(p.img, "")}<span><strong>${p.name}</strong>
+      <small>${p.specs.Unit} · ${money(p.price)} ${p.priceUnit}</small></span></a>
+      <span class="system-subtotal"><small>Qty ${qty}</small>${money(qty * p.price)}</span></li>`;
+  }).join("");
+  return `<div class="container inner">${crumbs([["Stereo systems", "#/systems"], [system.name]])}
+    <div class="detail"><div class="detail-photo">${photo(system.img, getProduct(system.items[0][0]).type)}</div>
+      <div class="detail-copy">${eyebrow("Stereo system")}<h1>${system.name}</h1>
+        <p>${system.description}</p><h2 class="list-heading">What’s included</h2><ul class="system-items">${rows}</ul>
+        <div class="total"><span>System total</span><strong>${money(systemTotal(system))}</strong></div>
+        <button class="btn primary wide" data-act="add-system" data-id="${system.id}">Add system to bag ${icon("bag",17)}</button>
+        <p class="system-demo">Sample equipment and pricing. Each item can be adjusted in your bag.</p>
+      </div></div>
+    <div class="product-manual build-notes"><section><h2>Setting it up</h2><p>${system.setup}</p></section>
+      <section><h2>What else you’ll need</h2><p>${system.bring}</p></section></div>
+    <section class="section"><h2 class="list-heading">Related field note</h2>${articleCard(articles.find(a => a.id === system.guide))}</section></div>`;
+}
 function home() {
   return (
     '<section id="hero" class="hero">' +
@@ -417,6 +451,9 @@ function home() {
       products.slice(0, 4).map(card),
     ) +
     '</div></section><section class="section container">' +
+    sectionHead("System guide", "Build your stereo", "#/systems", "All systems") +
+    systemCards() +
+    '</section><section class="section ruled"><div class="container">' +
     sectionHead("From the workbench", "Field notes", "#/journal", "All notes") +
     cardShelf(
       "notes",
@@ -424,7 +461,7 @@ function home() {
       "Field notes",
       articles.map(articleCard),
     ) +
-    "</section>"
+    "</div></section>"
   );
 }
 function crumbs(items) {
@@ -446,14 +483,21 @@ function shop(id, params) {
   const c = categories.find((c) => c.id === id);
   const query = (params.get("q") || "").trim();
   const sort = params.get("sort") || "featured";
+  const budgetParam = params.get("max") || "";
+  const budget = /^\d{1,8}$/.test(budgetParam) ? Number(budgetParam) : null;
+  const types = ["Two-way crossover", "Air-core inductor", "Film capacitor"];
+  const part = c?.id === "components" && types.includes(params.get("part")) ? params.get("part") : "";
   let list = products.filter(
-    (p) => (!c || c.id === p.category) && matches(p, query),
+    (p) => (!c || c.id === p.category) && matches(p, query)
+      && (!part || part === p.type) && (budget === null || p.price <= budget),
   );
   if (sort === "low" || sort === "high")
     list.sort((a, b) => (a.price - b.price) * (sort === "high" ? -1 : 1));
   if (sort === "az") list.sort((a, b) => a.name.localeCompare(b.name));
   const categoryHref = (cid) => {
-    const s = params.toString();
+    const next = new URLSearchParams(params);
+    if (cid !== "components") next.delete("part");
+    const s = next.toString();
     return "#/shop" + (cid ? "/" + cid : "") + (s ? "?" + s : "");
   };
   const collectionPicker = `<label class="collection-picker">Collection
@@ -509,7 +553,14 @@ function shop(id, params) {
           "</option>",
       )
       .join("") +
-    '</select></label></div><div class="results">' +
+    '</select></label></div>' +
+    `<form id="price-filter" class="catalog-refine">
+      ${c?.id === "components" ? `<label>Part type<select id="part-filter"><option value="">All crossover parts</option>
+        ${types.map(t => `<option ${t === part ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+      <label>Maximum price (₹)<input name="max" type="number" step="1" min="0" max="99999999" inputmode="numeric" placeholder="Any price" value="${budget ?? ""}"></label>
+      <button class="btn secondary" type="submit">Apply</button>
+      ${budget !== null || part ? '<button class="under" type="button" data-act="reset-filters">Reset filters</button>' : ""}
+    </form><div class="results">` +
     list.length +
     " product" +
     (list.length === 1 ? "" : "s") +
@@ -522,14 +573,14 @@ function shop(id, params) {
     list.map(card).join("") +
     "</div>" +
     (!list.length
-      ? "<p>Try a broader search or choose another collection.</p>"
+      ? "<p>Try another collection, broaden your search, or adjust the filters.</p>"
       : "") +
     "</div>"
   );
 }
 function detail(p) {
   const category = categories.find((c) => c.id === p.category);
-  const guide = articles.find((a) => a.id === category.guide);
+  const guide = articles.find((a) => a.id === (p.family === "phase-c" ? "capacitor-values" : category.guide));
   const specs = Object.entries(p.specs)
     .map(
       ([label, value]) =>
@@ -560,6 +611,10 @@ function detail(p) {
         <h1>${esc(p.name)}</h1>
         <p class="model-summary">${esc(p.summary)}</p>
         <p>${esc(p.desc)}</p>
+        ${p.family ? `<div class="value-picker"><h2>Capacitance</h2><div class="pills">
+          ${products.filter(other => other.family === p.family).map(other =>
+            `<a href="#/product/${other.id}" ${p.id === other.id ? 'class="selected" aria-current="page"' : ""}>${other.specs.Capacitance}</a>`).join("")}
+        </div></div>` : ""}
         <div class="price">${money(p.price)} <small>${esc(p.priceUnit)}</small></div>
         <div class="buy"><label>Quantity <input id="quantity" type="number" required value="1" min="1" max="99"></label>
         <button class="btn primary" data-act="buy" data-id="${p.id}">Add to bag ${icon("bag", 17)}</button></div>
@@ -638,6 +693,10 @@ function route() {
   } else if (page === "product" && getProduct(id)) {
     html = detail(getProduct(id));
     title = getProduct(id).name;
+  } else if (page === "systems" && (!id || systems.some(s => s.id === id))) {
+    const system = systems.find(s => s.id === id);
+    html = systemsPage(system);
+    title = system?.name || "Stereo systems";
   } else if (page === "journal") {
     const a = articles.find((a) => a.id === id);
     html = journal(a);
@@ -658,8 +717,11 @@ function route() {
   document.title = title + " — Ignite";
   window.scrollTo({ top: 0, behavior: "instant" });
 }
+function searchableText(text) {
+  return text.toLowerCase().replace(/(\d)\s*[µμu]f\b/g, "$1uf");
+}
 function matches(p, q) {
-  return [
+  return searchableText([
     p.name,
     p.type,
     p.category,
@@ -669,9 +731,7 @@ function matches(p, q) {
     p.id,
     ...Object.values(p.specs),
   ]
-    .join(" ")
-    .toLowerCase()
-    .includes(q.toLowerCase());
+    .join(" ")).includes(searchableText(q));
 }
 function showPanel(title, body, kind = "drawer") {
   panel.className = kind;
@@ -828,6 +888,27 @@ document.addEventListener("click", (e) => {
     });
     return;
   }
+  if (act === "reset-filters") {
+    const [path, search] = location.hash.split("?");
+    const params = new URLSearchParams(search);
+    params.delete("max");
+    params.delete("part");
+    location.hash = path + (params.size ? "?" + params : "");
+    return;
+  }
+  if (act === "add-system") {
+    const system = systems.find(s => s.id === id);
+    if (!system) return;
+    if (system.items.some(([key, qty]) => (cart[key] || 0) + qty > 99)) {
+      toast("Adjust your bag first. Each product has a 99-unit limit.");
+      return;
+    }
+    for (const [key, qty] of system.items) cart[key] = (cart[key] || 0) + qty;
+    saveLocal("bag", cart);
+    header();
+    openBag();
+    return;
+  }
   if (act === "bag") {
     openBag();
     return;
@@ -937,8 +1018,9 @@ document.addEventListener("click", (e) => {
               "</a>",
           )
           .join("") +
+        '<a href="#/shop/components?part=Film+capacitor">Film capacitors ' + icon("right", 17) + '</a>' +
         (act === "menu"
-          ? '<a href="#/journal">Field notes</a><a href="#/about">About Ignite</a>'
+          ? '<a href="#/systems">Stereo systems</a><a href="#/journal">Field notes</a><a href="#/about">About Ignite</a>'
           : "") +
         "</div>",
       "modal",
@@ -989,6 +1071,19 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "sort") updateQuery("sort", e.target.value);
 });
 document.addEventListener("submit", (e) => {
+  if (e.target.id === "price-filter") {
+    e.preventDefault();
+    const [path, search] = location.hash.split("?");
+    const params = new URLSearchParams(search);
+    const max = e.target.elements.max.value;
+    if (max !== "") params.set("max", String(Number(max)));
+    else params.delete("max");
+    const part = e.target.querySelector("#part-filter")?.value;
+    if (part) params.set("part", part);
+    else params.delete("part");
+    location.hash = path + (params.size ? "?" + params : "");
+    return;
+  }
   if (e.target.id === "search-form") {
     e.preventDefault();
     const q = document.querySelector("#search-input").value.trim();

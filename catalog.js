@@ -21,9 +21,9 @@ export const categories = [
     id: "components",
     name: "Crossover Parts",
     img: "crossover",
-    desc: "Networks & inductors",
+    desc: "Networks, coils & capacitors",
     intro:
-      "Explore the network inside a passive loudspeaker. The Phase X2 divides a signal between two drivers. The Phase L1 is an individual coil for a circuit that specifies its inductance.",
+      "Explore the network inside a passive loudspeaker. The Phase X2 divides a signal between two drivers. Choose a Phase L1 coil by inductance or a Phase C film capacitor by the value printed on your schematic.",
     guide: "crossover-guide",
   },
   {
@@ -339,9 +339,70 @@ export const products = [
       ],
     ],
   },
+  ...[
+    { value: "3.3", price: 135 },
+    { value: "4.7", price: 175 },
+    { value: "6.8", price: 225 },
+  ].map(({ value, price }) => ({
+    id: "phase-c-" + value.replace(".", "-"),
+    family: "phase-c",
+    name: "Phase C · " + value + " µF",
+    type: "Film capacitor",
+    category: "components",
+    img: "capacitor",
+    price,
+    priceUnit: "per capacitor",
+    summary: value + " µF · 250 VDC · ±5%",
+    desc: "An axial polypropylene film capacitor for a passive speaker crossover. Choose this version when the schematic specifies " + value + " µF. Its wire leads extend from opposite ends of the body for mounting across two pads or terminals.",
+    specs: { Capacitance: value + " µF", Dielectric: "Metallized polypropylene", Tolerance: "±5%", "Voltage rating": "250 VDC", Polarity: "Non-polarized", Unit: "Single capacitor" },
+    notes: [
+      ["Read the circuit first", "Identify the reference on the schematic and match its capacitance. Changing the value changes the filter response; use the value specified for that driver and network."],
+      ["Check the fit", "Compare the final body length, diameter and lead spacing with your board. Secure the body against vibration and leave enough lead length to reach each connection."],
+    ],
+    faq: [
+      ["Does the voltage rating specify amplifier power?", "250 VDC is the example capacitor’s DC voltage rating. Amplifier watts and component voltage ratings describe different things."],
+      ["How many do I need for stereo?", "Count occurrences of this value on one channel’s parts list and double that count for two identical channels. Each listed unit is one capacitor."],
+    ],
+  })),
+];
+
+export const systems = [
+  {
+    id: "desktop",
+    name: "Desktop stereo",
+    img: "monitor",
+    description: "A walnut bookshelf pair and a compact amplifier for listening from your desk.",
+    items: [["axis-m5", 2], ["relay-a40", 1]],
+    setup: "Place one M5 on either side of the display, with both tweeters near ear height. Feed the A40 from a line-level source, then connect its left and right outputs to the corresponding speakers.",
+    bring: "Two lengths of speaker cable and an analogue source with the appropriate RCA connection. A USB-only computer needs a DAC with a line output.",
+    guide: "amp-guide",
+  },
+  {
+    id: "listening-room",
+    name: "Listening-room stereo",
+    img: "tower",
+    description: "A pair of floorstanding speakers and an integrated amplifier for a dedicated listening seat.",
+    items: [["axis-t7", 1], ["relay-a80", 1]],
+    setup: "Start with the two towers equally distant from your seat. Leave room behind the cabinets to adjust bass response and keep the A80’s ventilation openings clear.",
+    bring: "Speaker cable for both channels and a line-level source with an RCA connection. A turntable with cartridge-level output also needs a phono preamp.",
+    guide: "amp-guide",
+  },
 ];
 
 export const articles = [
+  {
+    id: "capacitor-values",
+    title: "Choosing a crossover capacitor",
+    tag: "Parts guide",
+    img: "capacitor",
+    intro: "A crossover drawing might call for 4.7 µF while a parts list says 4700 nF. Those are two ways to write the same value. Start with the schematic for your speaker, then check the component you plan to fit.",
+    parts: [
+      ["Read the units", "One microfarad (µF) equals 1,000 nanofarads (nF). A 3.3 µF capacitor is 3,300 nF, and 6.8 µF is 6,800 nF. Some listings use uF in plain text."],
+      ["Understand tolerance", "A 4.7 µF part with a ±5% tolerance can measure between 4.465 and 4.935 µF. Tolerance describes variation around the marked value; it does not make the next value in the range interchangeable."],
+      ["Trace both ends", "On a passive crossover, a capacitor can sit in series with a tweeter or in a branch across a driver. Its effect depends on the surrounding circuit. Photograph the original wiring and mark the circuit position before replacing a part."],
+      ["Check the whole part", "Match the specified capacitance, component type and required voltage rating, then confirm lead spacing and body clearance. For a stereo repair, count the parts on each board before ordering."],
+    ],
+  },
   {
     id: "first-build",
     title: "Planning your first two-way build",
